@@ -16,8 +16,30 @@ jobs:
       - name: Unzip project
         run: |
           mkdir -p /tmp/src
-          unzip -q "$(ls *.zip | head -n1)" -d /tmp/src
-          DIR=$(dirname "$(find /tmp/src -name settings.gradle | head -n1)")
+          echo "== Isi repo =="
+          find . -not -path './.git/*' -type f | head -50
+          find . -not -path './.git/*' -name '*.zip' -print0 | while IFS= read -r -d '' z; do
+            echo "unzip: $z"
+            unzip -qo "$z" -d /tmp/src || true
+          done
+          for i in 1 2; do
+            find /tmp/src -name '*.zip' -print0 | while IFS= read -r -d '' z; do
+              echo "unzip nested: $z"
+              unzip -qo "$z" -d "${z%.zip}_x" || true
+            done
+          done
+          if [ -f settings.gradle ]; then
+            DIR="$PWD"
+          else
+            S=$(find /tmp/src -name settings.gradle | head -n1)
+            if [ -z "$S" ]; then
+              echo "settings.gradle tidak ditemukan. Isi hasil unzip:"
+              find /tmp/src -type f | head -50
+              exit 1
+            fi
+            DIR=$(dirname "$S")
+          fi
+          echo "PROJECT_DIR=$DIR"
           echo "PROJECT_DIR=$DIR" >> $GITHUB_ENV
 
       - uses: actions/setup-java@v4
